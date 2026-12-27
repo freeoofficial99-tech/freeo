@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-primary: #4F6D5E;
+  --color-primary-hover: #3F594C;
+  --color-accent: #C9A98D;
+  --color-hero: #EAF0EC;
+  --color-background: #FAF9F6;
+  --color-card: #FFFFFF;
+  --color-border: #E5E7EB;
+  --color-text-primary: #2C302E;
+  --color-text-muted: #6B726E;
+  --font-sans: 'Inter', sans-serif;
+}
+
+body {
+  background: #FAF9F6;
+  color: #2C302E;
+  font-family: 'Inter', sans-serif;
+}

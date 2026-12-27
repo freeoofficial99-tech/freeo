@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Debug Freeo localStorage</title>
+    <style>
+        body { font-family: monospace; padding: 20px; }
+        pre { background: #f5f5f5; padding: 10px; overflow-x: auto; }
+        button { margin: 5px; padding: 10px; }
+    </style>
+</head>
+<body>
+    <h1>Freeo LocalStorage Debug Tool</h1>
+
+    <button onclick="showItems()">Show All Items</button>
+    <button onclick="showProfiles()">Show All Profiles</button>
+    <button onclick="clearAll()">Clear All Data</button>
+    <button onclick="location.reload()">Refresh</button>
+
+    <div id="output"></div>
+
+    <script>
+        function showItems() {
+            const items = JSON.parse(localStorage.getItem('freeo_items') || '[]');
+            document.getElementById('output').innerHTML = `
+                <h2>Items (${items.length} total):</h2>
+                <pre>${JSON.stringify(items, null, 2)}</pre>
+            `;
+        }
+
+        function showProfiles() {
+            const profiles = JSON.parse(localStorage.getItem('freeo_profiles') || '[]');
+            document.getElementById('output').innerHTML = `
+                <h2>Profiles (${profiles.length} total):</h2>
+                <pre>${JSON.stringify(profiles, null, 2)}</pre>
+            `;
+        }
+
+        function clearAll() {
+            if (confirm('Clear all Freeo data and reload?')) {
+                const keys = ['freeo_profiles', 'freeo_items', 'freeo_requests', 'freeo_reports', 'freeo_current_user', 'freeo_search_logs'];
+                keys.forEach(key => localStorage.removeItem(key));
+                alert('Cleared! Reloading...');
+                location.reload();
+            }
+        }
+
+        // Auto-show items on load
+        showItems();
+    </script>
+</body>
+</html>
