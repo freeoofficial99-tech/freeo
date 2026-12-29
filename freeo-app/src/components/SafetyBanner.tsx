@@ -1,20 +1,18 @@
-import { AlertTriangle } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
 export default function SafetyBanner() {
   return (
-    <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
-      <div className="flex items-start space-x-3">
-        <AlertTriangle className="w-5 h-5 text-orange-600 flex-shrink-0 mt-0.5" />
-        <div>
-          <h4 className="font-semibold text-orange-900 mb-1">Stay safe during handover</h4>
-          <ul className="text-sm text-orange-800 space-y-1">
-            <li>• Meet in a public spot or at the security gate during daylight hours</li>
-            <li>• Never pay money, UPI, or delivery fees — everything on Freeo is free</li>
-            <li>• Bring someone along when picking up large or heavy items</li>
-            <li>• Never share OTPs, ID copies, or bank details</li>
-          </ul>
-        </div>
-      </div>
-    </div>
+    <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+      <h3 className="mb-2 flex items-center gap-2 font-semibold">
+        <ShieldCheck className="size-5 shrink-0" aria-hidden />
+        Stay safe during handover
+      </h3>
+      <ul className="list-disc space-y-1 pl-5 text-sm">
+        <li>Meet in a public spot or at the security gate, in daylight.</li>
+        <li>Never pay, by UPI or for delivery. Everything on Freeo is free.</li>
+        <li>Bring someone along for large or heavy items.</li>
+        <li>Never share OTPs, ID copies or bank details.</li>
+      </ul>
+    </section>
   );
 }

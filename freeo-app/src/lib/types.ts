@@ -138,3 +138,33 @@ export interface TopReturningUser {
   total_requests: number;
   last_active_date: string; // YYYY-MM-DD
 }
+
+export interface SearchLog {
+  query: string;
+  resultsCount: number;
+  timestamp: string;
+  location: string;
+}
+
+export interface AdminReport extends Report {
+  itemTitle: string;
+  reporterName: string;
+  reportedUserName: string | null;
+  /** 0 when a giver reported someone who asked for the item, 1 for the listing itself. */
+  aboutListing?: number;
+}
+
+/** Everything the admin dashboard shows, loaded in one call. */
+export interface AdminData {
+  users: Profile[];
+  items: Item[];
+  requests: Request[];
+  searchLogs: SearchLog[];
+  reports: AdminReport[];
+  visitStats: VisitStats;
+  dailyVisits: DailyVisits[];
+  mostViewedItems: Array<{ item_id: string; views: number; item?: Item }>;
+  pageBreakdown: Array<{ page: string; visits: number }>;
+  retention: RetentionMetrics;
+  topReturningUsers: TopReturningUser[];
+}

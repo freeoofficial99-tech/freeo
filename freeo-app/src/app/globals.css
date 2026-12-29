@@ -4,12 +4,17 @@
   --color-primary: #4F6D5E;
   --color-primary-hover: #3F594C;
   --color-accent: #C9A98D;
+  /* Text on accent tints: the accent itself is too pale to read. */
+  --color-accent-ink: #6F4F35;
   --color-hero: #EAF0EC;
   --color-background: #FAF9F6;
   --color-card: #FFFFFF;
-  --color-border: #E5E7EB;
+  --color-border: #EAE4DC;
+  /* Outline of inputs, dark enough to see. */
+  --color-field: #8B928E;
+  --color-danger: #B3261E;
   --color-text-primary: #2C302E;
-  --color-text-muted: #6B726E;
+  --color-text-muted: #5F6662;
   --font-sans: 'Inter', sans-serif;
 }
 
@@ -17,4 +22,57 @@ body {
   background: #FAF9F6;
   color: #2C302E;
   font-family: 'Inter', sans-serif;
+}
+
+@layer base {
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid #4F6D5E;
+    outline-offset: 2px;
+  }
+
+  dialog::backdrop {
+    background: rgb(44 48 46 / 0.55);
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-center font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply bg-primary text-white hover:bg-primary-hover;
+  }
+  .btn-outline {
+    @apply border border-primary bg-white text-primary hover:bg-hero;
+  }
+  .btn-quiet {
+    @apply border border-border bg-white text-text-primary hover:bg-background;
+  }
+  .btn-danger {
+    @apply bg-danger text-white hover:bg-[#8F1D17];
+  }
+  /* 16px text stops iPhones zooming in when a field is tapped. */
+  .input {
+    @apply block min-h-11 w-full rounded-lg border border-field bg-white px-3 py-2.5 text-base text-text-primary placeholder:text-text-muted/80 aria-invalid:border-danger;
+  }
+  .card {
+    @apply rounded-xl border border-border bg-card;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,4 +1,4 @@
-import { mockRequests, mockItems, mockProfiles } from '../mockData'
+import { mockRequests, mockItems } from '../mockData'
 import type { CreateRequestData } from '@/lib/types'
 
 describe('mockData - Requests CRUD', () => {
@@ -22,12 +22,11 @@ describe('mockData - Requests CRUD', () => {
 
       const requestData: CreateRequestData = {
         item_id: item.id,
-        requester_id: 'requester-123',
         note: 'I would like this item',
         requester_phone_private: '+91 9876543210',
       }
 
-      const request = mockRequests.create(requestData)
+      const request = mockRequests.create(requestData, 'requester-123')!
 
       expect(request.id).toBeDefined()
       expect(request.item_id).toBe(item.id)
@@ -51,17 +50,15 @@ describe('mockData - Requests CRUD', () => {
 
       mockRequests.create({
         item_id: item.id,
-        requester_id: 'req-1',
         note: 'Request 1',
         requester_phone_private: '+91 1111111111',
-      })
+      }, 'req-1')!
 
       mockRequests.create({
         item_id: item.id,
-        requester_id: 'req-2',
         note: 'Request 2',
         requester_phone_private: '+91 2222222222',
-      })
+      }, 'req-2')!
 
       const requests = mockRequests.getByItemId(item.id)
       expect(requests.length).toBe(2)
@@ -86,10 +83,9 @@ describe('mockData - Requests CRUD', () => {
 
       mockRequests.create({
         item_id: item1.id,
-        requester_id: requesterId,
         note: 'My request',
         requester_phone_private: '+91 3333333333',
-      })
+      }, requesterId)!
 
       const requests = mockRequests.getByRequesterId(requesterId)
       expect(requests.length).toBeGreaterThan(0)
@@ -112,10 +108,9 @@ describe('mockData - Requests CRUD', () => {
 
       const request = mockRequests.create({
         item_id: item.id,
-        requester_id: 'req-999',
         note: 'Please approve',
         requester_phone_private: '+91 4444444444',
-      })
+      }, 'req-999')!
 
       const updated = mockRequests.updateStatus(request.id, 'approved')
       expect(updated?.status).toBe('approved')

@@ -1,5 +1,6 @@
 // Request approval integration test
-import { mockItems, mockRequests, mockProfiles } from '@/lib/data/mockData'
+import { mockItems, mockRequests } from '@/lib/data/mockData'
+import { createTestProfile } from '@/lib/data/testProfile'
 
 describe('Request Approval Flow', () => {
   beforeEach(() => {
@@ -8,7 +9,7 @@ describe('Request Approval Flow', () => {
 
   it('should approve a request', () => {
     // Create giver
-    const giver = mockProfiles.create({
+    const giver = createTestProfile({
       name: 'Item Giver',
       locality: 'Giver City',
       phone_private: '+91 7777777777',
@@ -30,10 +31,9 @@ describe('Request Approval Flow', () => {
     // Create request
     const request = mockRequests.create({
       item_id: item.id,
-      requester_id: 'requester-123',
       note: 'I need this',
       requester_phone_private: '+91 6666666666',
-    })
+    }, 'requester-123')!
 
     // Approve request
     const approvedRequest = mockRequests.updateStatus(request.id, 'approved')
@@ -59,10 +59,9 @@ describe('Request Approval Flow', () => {
 
     const request = mockRequests.create({
       item_id: item.id,
-      requester_id: 'requester-cancel',
       note: 'Want this',
       requester_phone_private: '+91 5555555555',
-    })
+    }, 'requester-cancel')!
 
     const cancelled = mockRequests.updateStatus(request.id, 'cancelled')
     expect(cancelled?.status).toBe('cancelled')

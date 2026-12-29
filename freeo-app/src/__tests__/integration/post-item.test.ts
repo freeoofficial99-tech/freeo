@@ -1,5 +1,6 @@
 // Integration test for posting items
 import { mockItems, mockProfiles } from '@/lib/data/mockData'
+import { createTestProfile } from '@/lib/data/testProfile'
 import type { CreateItemData } from '@/lib/types'
 
 describe('Post Item Integration', () => {
@@ -12,7 +13,8 @@ describe('Post Item Integration', () => {
     const giverId = 'test-giver-123'
 
     // Create giver profile first
-    mockProfiles.create({
+    createTestProfile({
+      id: giverId,
       name: 'Test Giver',
       locality: 'Test City',
       phone_private: '+91 9876543210',
@@ -109,7 +111,7 @@ describe('Post Item Integration', () => {
   it('should include giver information when retrieved', () => {
     const giverId = 'giver-with-profile'
 
-    mockProfiles.create({
+    createTestProfile({
       id: giverId,
       name: 'Profile Giver',
       locality: 'Profile City',

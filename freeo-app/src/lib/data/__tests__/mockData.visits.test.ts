@@ -11,14 +11,14 @@ describe('mockData - Visits', () => {
       mockVisits.track('item', 'item-123', 'user-123')
 
       const stats = mockVisits.getStats()
-      expect(stats.totalVisits).toBeGreaterThan(0)
+      expect(stats.total_visits).toBeGreaterThan(0)
     })
 
     it('should track page visit without user', () => {
       mockVisits.track('home')
 
       const stats = mockVisits.getStats()
-      expect(stats.totalVisits).toBeGreaterThan(0)
+      expect(stats.total_visits).toBeGreaterThan(0)
     })
   })
 
@@ -29,10 +29,10 @@ describe('mockData - Visits', () => {
 
       const stats = mockVisits.getStats()
 
-      expect(stats).toHaveProperty('totalVisits')
-      expect(stats).toHaveProperty('uniqueVisitors')
-      expect(stats).toHaveProperty('pageViews')
-      expect(typeof stats.totalVisits).toBe('number')
+      expect(stats).toHaveProperty('total_visits')
+      expect(stats).toHaveProperty('unique_visitors')
+      expect(stats).toHaveProperty('today')
+      expect(typeof stats.total_visits).toBe('number')
     })
   })
 
@@ -59,7 +59,7 @@ describe('mockData - Visits', () => {
 
       expect(Array.isArray(mostViewed)).toBe(true)
       if (mostViewed.length > 0) {
-        expect(mostViewed[0]).toHaveProperty('itemId')
+        expect(mostViewed[0]).toHaveProperty('item_id')
         expect(mostViewed[0]).toHaveProperty('views')
       }
     })

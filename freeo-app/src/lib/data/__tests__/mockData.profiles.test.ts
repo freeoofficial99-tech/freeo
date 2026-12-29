@@ -1,4 +1,5 @@
 import { mockProfiles } from '../mockData'
+import { createTestProfile } from '@/lib/data/testProfile'
 
 describe('mockData - Profiles CRUD', () => {
   beforeEach(() => {
@@ -8,7 +9,7 @@ describe('mockData - Profiles CRUD', () => {
 
   describe('create', () => {
     it('should create a new profile', () => {
-      const profile = mockProfiles.create({
+      const profile = createTestProfile({
         name: 'Test User',
         locality: 'Test City',
         phone_private: '+91 9876543210',
@@ -23,7 +24,7 @@ describe('mockData - Profiles CRUD', () => {
 
     it('should create profile with custom ID', () => {
       const customId = 'custom-user-id'
-      const profile = mockProfiles.create({
+      const profile = createTestProfile({
         id: customId,
         name: 'Custom User',
         locality: 'Custom City',
@@ -37,34 +38,34 @@ describe('mockData - Profiles CRUD', () => {
 
   describe('getById', () => {
     it('should return profile by ID', () => {
-      const created = mockProfiles.create({
+      const created = createTestProfile({
         name: 'Find Me',
         locality: 'Find City',
         phone_private: '+91 5555555555',
         sms_notifications: true,
       })
 
-      const found = mockProfiles.getById(created.id)
+      const found = mockProfiles.getProfile(created.id)
       expect(found).toBeDefined()
       expect(found?.name).toBe('Find Me')
     })
 
     it('should return null for non-existent ID', () => {
-      const profile = mockProfiles.getById('does-not-exist')
+      const profile = mockProfiles.getProfile('does-not-exist')
       expect(profile).toBeNull()
     })
   })
 
   describe('update', () => {
     it('should update profile fields', () => {
-      const profile = mockProfiles.create({
+      const profile = createTestProfile({
         name: 'Old Name',
         locality: 'Old City',
         phone_private: '+91 1111111111',
         sms_notifications: true,
       })
 
-      const updated = mockProfiles.update(profile.id, {
+      const updated = mockProfiles.updateProfile(profile.id, {
         name: 'New Name',
         locality: 'New City',
       })
@@ -77,30 +78,30 @@ describe('mockData - Profiles CRUD', () => {
 
   describe('incrementStats', () => {
     it('should increment items_passed_on', () => {
-      const profile = mockProfiles.create({
+      const profile = createTestProfile({
         name: 'Stats User',
         locality: 'Stats City',
         phone_private: '+91 2222222222',
         sms_notifications: false,
       })
 
-      mockProfiles.incrementStats(profile.id, 'items_passed_on')
+      mockProfiles.incrementPassedOn(profile.id)
 
-      const updated = mockProfiles.getById(profile.id)
+      const updated = mockProfiles.getProfile(profile.id)
       expect(updated?.items_passed_on).toBe(1)
     })
 
     it('should increment items_received', () => {
-      const profile = mockProfiles.create({
+      const profile = createTestProfile({
         name: 'Receiver',
         locality: 'Receiver City',
         phone_private: '+91 3333333333',
         sms_notifications: true,
       })
 
-      mockProfiles.incrementStats(profile.id, 'items_received')
+      mockProfiles.incrementReceived(profile.id)
 
-      const updated = mockProfiles.getById(profile.id)
+      const updated = mockProfiles.getProfile(profile.id)
       expect(updated?.items_received).toBe(1)
     })
   })

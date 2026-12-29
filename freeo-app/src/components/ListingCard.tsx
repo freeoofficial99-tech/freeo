@@ -1,62 +1,44 @@
 import Link from 'next/link';
-import Image from 'next/image';
 import type { Item } from '@/lib/types';
 import { getRelativeTime } from '@/lib/utils';
+import ItemPhoto from './ItemPhoto';
 import StatusBadge from './StatusBadge';
 
-interface ListingCardProps {
-  item: Item;
-}
-
-export default function ListingCard({ item }: ListingCardProps) {
-  const imageUrl = item.images && item.images.length > 0 ? item.images[0] : 'https://images.unsplash.com/photo-1556911220-bff31c812dba?w=800&h=600&fit=crop';
-
-  // Use short_code if available, fallback to id for backward compatibility
-  const itemUrl = item.short_code || item.id;
-
+export default function ListingCard({ item }: { item: Item }) {
   return (
-    <Link href={`/item/${itemUrl}`} className="group block">
-      <div className="bg-card rounded-lg shadow-sm border border-border hover:shadow-lg transition-all duration-200 overflow-hidden h-full">
-        {/* Image */}
-        <div className="relative w-full aspect-[4/3] bg-gray-100 overflow-hidden">
-          <Image
-            src={imageUrl}
-            alt={item.title}
-            fill
-            className="object-cover group-hover:scale-105 transition-transform duration-300"
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            unoptimized
-          />
-          {/* Status Badge - Top Right */}
-          <div className="absolute top-2 right-2">
-            <StatusBadge status={item.status} size="sm" />
-          </div>
-          {/* FREE Badge - Bottom Right */}
-          <div className="absolute bottom-2 right-2 bg-primary text-white px-2 py-1 rounded text-xs font-bold">
-            FREE
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="p-3">
-          {/* Condition Badge */}
-          <div className="mb-2">
-            <span className="inline-block bg-accent/20 text-accent px-2 py-0.5 rounded text-xs font-medium">
-              {item.condition}
-            </span>
-          </div>
-
-          {/* Title */}
-          <h3 className="font-semibold text-text-primary mb-1 line-clamp-1 group-hover:text-primary transition-colors">
-            {item.title}
-          </h3>
-
-          {/* Location & Time */}
-          <p className="text-sm text-text-muted">
-            {item.locality} • {getRelativeTime(item.created_at)}
-          </p>
-        </div>
+    <Link
+      href={`/item/${item.short_code || item.id}`}
+      className="card group flex h-full flex-col overflow-hidden transition-shadow hover:shadow-md"
+    >
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-hero">
+        <ItemPhoto src={item.images?.[0]} alt="" sizes="(max-width: 768px) 50vw, 25vw" />
+        <span className="absolute bottom-2 left-2 rounded bg-primary px-2 py-1 text-xs font-bold text-white">FREE</span>
+        {/* Available is the norm, so only the exceptions are marked. */}
+        {item.status !== 'available' && (
+          <span className="absolute right-2 top-2"><StatusBadge status={item.status} size="sm" /></span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col p-3">
+        <h3 className="line-clamp-2 font-semibold leading-snug group-hover:text-primary">{item.title}</h3>
+        <p className="mt-1 text-sm text-text-muted">{item.condition.split(' / ')[0]}</p>
+        <p className="mt-auto pt-2 text-xs text-text-muted">
+          <span className="line-clamp-1">{item.locality}</span>
+          {getRelativeTime(item.created_at)}
+        </p>
       </div>
     </Link>
+  );
+}
+
+export function ListingCardSkeleton() {
+  return (
+    <div className="card animate-pulse overflow-hidden" aria-hidden>
+      <div className="aspect-[4/3] bg-border/60" />
+      <div className="space-y-2 p-3">
+        <div className="h-4 w-4/5 rounded bg-border/60" />
+        <div className="h-3 w-1/2 rounded bg-border/60" />
+        <div className="h-3 w-2/3 rounded bg-border/60" />
+      </div>
+    </div>
   );
 }

@@ -1,62 +1,48 @@
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
 
 type Props = {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 };
 
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === 'true';
+const DEFAULT_TITLE = 'Free Item | Freeo';
+const DEFAULT_DESCRIPTION = "Give what you don't need. Take what you do. Everything here is free.";
+
+function metadata(title: string, description: string, image?: string): Metadata {
+  const images = image ? [{ url: image, alt: title }] : undefined;
+  return {
+    title,
+    description,
+    openGraph: { title, description, images, type: 'website', siteName: 'Freeo' },
+    twitter: { card: image ? 'summary_large_image' : 'summary', title, description, images },
+  };
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const itemId = params.id;
+  // Demo listings live in the browser, so the server cannot describe them.
+  if (process.env.NEXT_PUBLIC_USE_MOCK === 'true') return metadata(DEFAULT_TITLE, DEFAULT_DESCRIPTION);
 
-  // Note: With mock data (localStorage), metadata generation doesn't work on server-side.
-  // This will work properly once deployed with Supabase.
-  if (USE_MOCK) {
-    return {
-      title: 'Free Item | Freeo',
-      description: 'Give what you don\'t need. Take what you do. Everything here is free.',
-      openGraph: {
-        title: 'Free Item | Freeo',
-        description: 'Community giving platform. Find free items near you.',
-        images: [{ url: '/og-default.png', width: 1200, height: 630, alt: 'Freeo' }],
-        type: 'website',
-        siteName: 'Freeo',
-      },
-      twitter: {
-        card: 'summary_large_image',
-        title: 'Free Item | Freeo',
-        description: 'Community giving platform. Find free items near you.',
-        images: ['/og-default.png'],
-      },
-    };
-  }
-
-  // Production path (Supabase) - will work after deployment
   try {
-    // TODO: Implement Supabase item fetch for metadata
-    // const { data: item } = await supabase
-    //   .from('items')
-    //   .select('title, condition, locality, images')
-    //   .eq('id', itemId)
-    //   .single();
-
-    return {
-      title: 'Free Item | Freeo',
-      description: 'Give what you don\'t need. Take what you do.',
-    };
+    const { id } = await params;
+    const { env } = await import('cloudflare:workers');
+    // Public columns only.
+    const item = await env.DB.prepare(
+      `SELECT title, condition, locality, json_extract(images, '$[0]') AS image FROM items
+       WHERE (id = ?1 OR short_code = ?1) AND status <> 'hidden'`
+    )
+      .bind(id)
+      .first<{ title: string; condition: string; locality: string; image: string | null }>();
+    if (!item) return metadata(DEFAULT_TITLE, DEFAULT_DESCRIPTION);
+    return metadata(
+      `${item.title} - Free | Freeo`,
+      `Free in ${item.locality}. Condition: ${item.condition}.`,
+      item.image ?? undefined
+    );
   } catch (error) {
-    console.error('Error generating metadata:', error);
-    return {
-      title: 'Freeo - Give what you don\'t need. Take what you do.',
-      description: 'Community giving platform. Everything here is free.',
-    };
+    console.error(JSON.stringify({ message: 'item metadata failed', error: String(error) }));
+    return metadata(DEFAULT_TITLE, DEFAULT_DESCRIPTION);
   }
 }
 
-export default function ItemLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function ItemLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }

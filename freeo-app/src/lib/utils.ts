@@ -39,7 +39,8 @@ export function getRelativeTime(dateString: string): string {
 export function getWhatsAppLink(phoneNumber: string): string {
   // Remove all non-digit characters
   const cleanNumber = phoneNumber.replace(/\D/g, '');
-  return `https://wa.me/${cleanNumber}`;
+  // WhatsApp needs a country code; a bare 10-digit number is an Indian mobile.
+  return `https://wa.me/${cleanNumber.length === 10 ? `91${cleanNumber}` : cleanNumber}`;
 }
 
 // Get phone call link

@@ -1,6 +1,6 @@
 # Freeo — Give what you don't need. Take what you do.
 
-A community-driven web platform where people give away unused household goods for free. Built with Next.js, TypeScript, Tailwind CSS, and Supabase.
+A community-driven web platform where people give away unused household goods for free. Built with Next.js, TypeScript and Tailwind CSS, and runs entirely on Cloudflare (Workers, D1 and R2).
 
 ![Freeo Banner](https://images.unsplash.com/photo-1556911220-bff31c812dba?w=1200&h=400&fit=crop)
 
@@ -11,7 +11,7 @@ A community-driven web platform where people give away unused household goods fo
 - **Dual-Role System** — Every member can both give and take items
 - **Privacy-First** — Contact details only shared with approved requesters
 - **Safety Features** — Built-in safety guidelines, reporting system, and anti-hoarding limits
-- **Mock Mode** — Works out-of-the-box with localStorage before Supabase setup
+- **Demo Mode** — Runs in the browser alone, with sample data in localStorage
 - **Admin Dashboard** — Complete analytics and moderation tools for platform administrators
 - **📱 Mobile Camera Capture** — Take photos of items directly from your phone camera with automatic compression
 
@@ -19,8 +19,8 @@ A community-driven web platform where people give away unused household goods fo
 
 ### Prerequisites
 
-- Node.js 18+ installed
-- npm or yarn
+- Node.js 22+ and npm
+- No Cloudflare account is needed for local development
 
 ### Installation
 
@@ -36,21 +36,32 @@ cd freeo-app
 npm install
 ```
 
-3. **Run in development mode:**
+3. **Create your local settings:** copy `.env.example` to `.env.local` and set `BETTER_AUTH_SECRET` to the output of `openssl rand -base64 48`.
+
+4. **Create the local database and add sample listings:**
+
+```bash
+npm run db:migrate:local
+npm run db:seed:local
+```
+
+5. **Start the app** and open [http://localhost:3000](http://localhost:3000):
 
 ```bash
 npm run dev
 ```
 
-4. **Open your browser:**
+The database, photos and accounts are all kept on your computer in `.cloudflare/state`. Stop the app before deleting that folder.
 
-Navigate to [http://localhost:3000](http://localhost:3000)
+To make a local member an admin, register in the app and then run:
 
-The app runs in **Mock Mode** by default with pre-seeded demo data!
+```bash
+npx cf d1 raw 00000000-0000-4000-8000-000000000001 --local --sql "UPDATE profiles SET is_admin = 1 WHERE id = (SELECT id FROM \"user\" WHERE email = 'you@example.com')"
+```
 
 ## 🎭 Demo Mode
 
-By default, the app uses `localStorage` with 3 demo users and 16 sample items. You can switch between users using the profile menu:
+With `NEXT_PUBLIC_USE_MOCK=true` in `.env.local`, the app needs no database and uses `localStorage` with 3 demo users and 16 sample items. You can switch between users using the profile menu:
 
 - **Priya Sharma** (KR Puram, Bengaluru) — ⭐ **Admin User**
 - **Rahul Kumar** (Coimbatore)
@@ -65,53 +76,14 @@ Try the complete flow:
 6. View your profile and activity
 7. Access admin dashboard (sign in as Priya Sharma)
 
-## 🗄️ Supabase Setup (Production)
+## ☁️ How it runs on Cloudflare
 
-To use real database instead of mock data:
+- **Workers** serve the app through [vinext](https://github.com/cloudflare/vinext), which runs Next.js code on Vite. Settings are in `cloudflare.config.ts`.
+- **D1** stores the data. The schema is in `migrations/`.
+- **R2** stores listing photos. The bucket is private; the app serves the files.
+- **Better Auth** handles email and password sign-in, with accounts in D1.
 
-### 1. Create a Supabase Project
-
-1. Go to [supabase.com](https://supabase.com)
-2. Create a new project
-3. Wait for the database to be provisioned
-
-### 2. Run Database Schema
-
-1. In your Supabase project, go to the **SQL Editor**
-2. Copy the contents of `supabase/schema.sql`
-3. Run the SQL to create tables and RLS policies
-
-### 3. Seed Sample Data (Optional)
-
-1. Copy the contents of `supabase/seed.sql`
-2. Run in the SQL Editor to populate with demo items
-
-### 4. Configure Environment Variables
-
-1. Create `.env.local` file in the project root:
-
-```bash
-cp .env.example .env.local
-```
-
-2. Update with your Supabase credentials:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_anon_key
-NEXT_PUBLIC_USE_MOCK=false
-```
-
-You can find these values in: Supabase Dashboard → Settings → API
-
-### 5. Enable Supabase Auth (Optional)
-
-For production authentication:
-
-1. Go to Authentication → Providers in Supabase Dashboard
-2. Enable Email provider
-3. Configure email templates
-4. Implement auth in `src/lib/data/index.ts` (marked with TODO comments)
+D1 has no row-level security, so **every access rule lives in `src/server/api.ts`**. Private phone numbers and pickup instructions are removed there for everyone but the giver and the approved requester.
 
 ## 📁 Project Structure
 
@@ -136,19 +108,19 @@ freeo-app/
 │   └── lib/
 │       ├── data/              # Data layer
 │       │   ├── index.ts       # Main data service (abstraction)
-│       │   └── mockData.ts    # localStorage mock implementation
-│       ├── supabase/
-│       │   └── client.ts      # Supabase client
+│       │   ├── apiData.ts     # Browser client for the API
+│       │   └── mockData.ts    # localStorage demo implementation
 │       ├── adminUtils.ts      # Admin utility functions
 │       ├── imageUtils.ts      # Image compression utilities
 │       ├── types.ts           # TypeScript types
 │       └── utils.ts           # Utility functions
-├── supabase/
-│   ├── schema.sql             # Database schema with RLS
-│   └── seed.sql               # Sample data
+├── src/server/                # API rules (api.ts) and sign-in (auth.ts)
+├── migrations/                # D1 database schema
+├── seed/local.sql             # Sample data, local only
+├── tests/api.e2e.mjs          # End-to-end checks
 ├── public/                    # Static assets
-├── tailwind.config.ts         # Tailwind CSS config (Freeo colors)
-└── next.config.ts             # Next.js configuration
+├── cloudflare.config.ts       # Worker, database and storage settings
+└── vite.config.ts             # Build configuration
 ```
 
 ## 🎨 Design System
@@ -223,43 +195,31 @@ Access at `/admin` (requires `is_admin = true` in user profile). Priya Sharma is
 
 **Security:** Admin dashboard is protected. Non-admin users are redirected with an access denied message.
 
-## 📦 Build & Deploy
-
-### Build for Production
+## 📦 Check & Deploy
 
 ```bash
+npm run typecheck
+npm run lint
+npm test
+npm run test:api   # with the app running
 npm run build
 ```
 
-Verify zero TypeScript/ESLint errors.
+`npm start` runs the production bundle against the local database.
 
-### Deploy to Vercel
-
-1. Push your code to GitHub
-2. Import project in [Vercel](https://vercel.com)
-3. Add environment variables in Vercel dashboard
-4. Deploy!
-
-### Deploy to Render
-
-1. Create a new Web Service
-2. Connect your repository
-3. Build command: `npm install && npm run build`
-4. Start command: `npm start`
-5. Add environment variables
-6. Deploy!
+To deploy, create a D1 database named `freeo-db` and an R2 bucket named `freeo-photos`, apply `migrations/` to the database, set the `BETTER_AUTH_SECRET` Worker secret, then run `npm run deploy`.
 
 ## 🧪 Testing the Full Flow
 
 ### As a Giver:
 1. Click **Post Ad**
-2. Fill in item details (use Unsplash URLs for images)
+2. Fill in item details and add photos
 3. Post the item
 4. Wait for requests (or switch users to request your own item)
 5. View requests on item detail page
 6. Accept a request
 7. View requester's contact info
-8. Mark as "Passed On" after handover
+8. Click **Mark as Given** after handover
 
 ### As a Requester:
 1. Browse items on home page
@@ -273,23 +233,18 @@ Verify zero TypeScript/ESLint errors.
 
 ## 🛠️ Tech Stack
 
-- **Framework:** [Next.js 15](https://nextjs.org) (App Router)
+- **Framework:** [Next.js](https://nextjs.org) App Router, on [vinext](https://github.com/cloudflare/vinext)
 - **Language:** TypeScript
 - **Styling:** [Tailwind CSS](https://tailwindcss.com)
-- **Database:** [Supabase](https://supabase.com) (PostgreSQL + Auth + Storage)
+- **Database:** Cloudflare D1
+- **Photos:** Cloudflare R2
+- **Sign-in:** [Better Auth](https://better-auth.com)
 - **Icons:** [Lucide React](https://lucide.dev)
-- **Deployment:** Vercel / Render
+- **Deployment:** Cloudflare Workers
 
 ## 📝 Environment Variables
 
-```env
-# Supabase Configuration
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url_here
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_anon_key_here
-
-# Mock Mode (set to true to use localStorage)
-NEXT_PUBLIC_USE_MOCK=true
-```
+See `.env.example`.
 
 ## 🤝 Contributing
 

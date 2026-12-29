@@ -71,3 +71,5 @@ debug-console-script.js
 # package-lock.json
 yarn.lock
 pnpm-lock.yaml
+.vinext/
+.cloudflare/

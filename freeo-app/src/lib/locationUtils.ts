@@ -1,3 +1,5 @@
+import type { Item } from './types';
+
 // Location utilities for filtering items
 
 // City lists organized by tier and state
@@ -79,14 +81,8 @@ export function getLocationFromItem(locality: string): string {
   return locality.trim();
 }
 
-export function filterItemsByLocation(items: any[], selectedLocation: string): any[] {
+export function filterItemsByLocation(items: Item[], selectedLocation: string): Item[] {
   if (selectedLocation === 'All Locations') {
-    return items;
-  }
-
-  if (selectedLocation === 'Current Location') {
-    // In production, this would filter by user's actual location
-    // For now, return all items
     return items;
   }
 
@@ -98,7 +94,7 @@ export function filterItemsByLocation(items: any[], selectedLocation: string): a
 }
 
 // Search filtering
-export function filterItemsBySearch(items: any[], searchQuery: string): any[] {
+export function filterItemsBySearch(items: Item[], searchQuery: string): Item[] {
   if (!searchQuery || searchQuery.trim() === '') {
     return items;
   }
@@ -120,32 +116,4 @@ export function filterItemsBySearch(items: any[], searchQuery: string): any[] {
 
     return false;
   });
-}
-
-// Save/load location preference
-export function saveLocationPreference(location: string): void {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('freeo_selected_location', location);
-  }
-}
-
-export function loadLocationPreference(): string {
-  if (typeof window !== 'undefined') {
-    return localStorage.getItem('freeo_selected_location') || 'All Locations';
-  }
-  return 'All Locations';
-}
-
-// Save/load search query
-export function saveSearchQuery(query: string): void {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('freeo_search_query', query);
-  }
-}
-
-export function loadSearchQuery(): string {
-  if (typeof window !== 'undefined') {
-    return localStorage.getItem('freeo_search_query') || '';
-  }
-  return '';
 }

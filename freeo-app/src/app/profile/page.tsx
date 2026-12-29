@@ -3,418 +3,297 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Edit2, Trash2, MessageSquare, Bell, BellOff } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { auth, profiles, items, requests } from '@/lib/data';
 import type { Profile, Item, Request } from '@/lib/types';
+import Dialog, { ConfirmDialog } from '@/components/Dialog';
+import Field from '@/components/Field';
+import ItemPhoto from '@/components/ItemPhoto';
 import StatusBadge from '@/components/StatusBadge';
-import { getRelativeTime } from '@/lib/utils';
+import { errorText, toast } from '@/components/Toaster';
+import { getRelativeTime, isValidPhone } from '@/lib/utils';
+
+interface PageData {
+  user: Profile;
+  posts: Item[];
+  asked: Request[];
+}
+
+async function loadPage(): Promise<PageData | null> {
+  const userId = await auth.getCurrentUser();
+  if (!userId) return null;
+  const [user, posts, asked] = await Promise.all([
+    profiles.getProfile(userId),
+    items.getByGiverId(userId),
+    requests.getByRequesterId(userId),
+  ]);
+  return user && { user, posts, asked };
+}
+
+const NEXT_STEP: Partial<Record<Request['status'], string>> = {
+  approved: 'Accepted. Open it for contact details.',
+  pending: 'Waiting for the giver.',
+  waitlisted: 'Someone else was accepted first.',
+};
 
 export default function ProfilePage() {
   const router = useRouter();
-  const [currentUser, setCurrentUser] = useState<Profile | null>(null);
-  const [activeTab, setActiveTab] = useState<'giving' | 'taking'>('giving');
-  const [myItems, setMyItems] = useState<Item[]>([]);
-  const [myRequests, setMyRequests] = useState<Request[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  // Edit profile modal
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [editName, setEditName] = useState('');
-  const [editLocality, setEditLocality] = useState('');
-  const [editPhone, setEditPhone] = useState('');
+  const [data, setData] = useState<PageData | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tab, setTab] = useState<'giving' | 'taking'>('giving');
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState<Item | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    checkAuthAndLoadData();
-  }, []);
+    let current = true;
+    loadPage().then(
+      (loaded) => {
+        if (!current) return;
+        if (loaded) setData(loaded);
+        else router.replace('/auth?next=/profile');
+      },
+      () => current && setFailed(true)
+    );
+    return () => {
+      current = false;
+    };
+  }, [router]);
 
-  async function checkAuthAndLoadData() {
-    setLoading(true);
-    const userId = await auth.getCurrentUser();
-
-    if (!userId) {
-      // Redirect to auth page if not signed in
-      router.push('/auth');
-      return;
-    }
-
-    const [profile, userItems, userRequests] = await Promise.all([
-      profiles.getProfile(userId),
-      items.getByGiverId(userId),
-      requests.getByRequesterId(userId),
-    ]);
-
-    setCurrentUser(profile);
-    setMyItems(userItems);
-    setMyRequests(userRequests);
-    setLoading(false);
-
-    if (profile) {
-      setEditName(profile.name);
-      setEditLocality(profile.locality || '');
-      setEditPhone(profile.phone_private || '');
-    }
-  }
-
-  async function handleEditProfile() {
-    if (!currentUser) return;
-
-    if (!editName.trim()) {
-      alert('Name is required');
-      return;
-    }
-
-    await profiles.updateProfile(currentUser.id, {
-      name: editName.trim(),
-      locality: editLocality.trim() || null,
-      phone_private: editPhone.trim() || null,
-    });
-
-    setShowEditModal(false);
-    await checkAuthAndLoadData();
-    alert('Profile updated successfully');
-  }
-
-  async function handleToggleSMS() {
-    if (!currentUser) return;
-
-    const newValue = !currentUser.sms_notifications;
-
-    await profiles.updateProfile(currentUser.id, {
-      sms_notifications: newValue,
-    });
-
-    await checkAuthAndLoadData();
-
-    if (newValue) {
-      alert('📱 SMS notifications enabled!\n\nYou will receive SMS alerts when:\n• Someone requests your items\n• Your requests are approved\n• Items are posted');
-    } else {
-      alert('🔕 SMS notifications disabled');
-    }
-  }
-
-  async function handleDeleteItem(itemId: string) {
-    const confirmed = confirm('Are you sure you want to delete this item?');
-    if (!confirmed) return;
-
-    const success = await items.delete(itemId);
-    if (success) {
-      await checkAuthAndLoadData();
-      alert('Item deleted successfully');
-    }
-  }
-
-  if (loading) {
+  if (failed) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="text-center">
-          <div className="inline-block w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-          <p className="mt-4 text-text-muted">Loading profile...</p>
-        </div>
+      <div className="px-4 py-20 text-center">
+        <h1 className="text-2xl font-bold">Your profile couldn&apos;t be loaded</h1>
+        <button type="button" onClick={() => window.location.reload()} className="btn btn-primary mt-6">Try again</button>
+      </div>
+    );
+  }
+  if (!data) {
+    return (
+      <div role="status" aria-label="Loading profile" className="mx-auto max-w-4xl animate-pulse space-y-4 px-4 py-8 sm:px-6">
+        <div className="h-36 rounded-xl bg-border/60" />
+        <div className="h-24 rounded-xl bg-border/60" />
+        <div className="h-24 rounded-xl bg-border/60" />
       </div>
     );
   }
 
-  if (!currentUser) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 py-12 text-center">
-        <p className="text-text-muted text-lg">Please sign in to view your profile</p>
-      </div>
-    );
+  const { user, posts, asked } = data;
+
+  async function deleteItem(item: Item) {
+    setBusy(true);
+    try {
+      await items.delete(item.id);
+      setData(await loadPage());
+      setDeleting(null);
+      toast('Listing deleted.');
+    } catch (error) {
+      toast(errorText(error), 'error');
+    }
+    setBusy(false);
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Profile Header */}
-      <div className="bg-white rounded-lg shadow-sm border border-border p-6 mb-6">
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-text-primary">{currentUser.name}</h1>
-            <p className="text-text-muted">{currentUser.locality || 'No locality set'}</p>
-            <p className="text-sm text-text-muted mt-1">
-              Member since {new Date(currentUser.created_at).toLocaleDateString()}
-            </p>
+    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
+      <section className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold sm:text-3xl">{user.name}</h1>
+          <p className="mt-1 text-text-muted">
+            {user.locality || 'No area set'} · Member since{' '}
+            {new Date(user.created_at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+          </p>
+        </div>
+        <button type="button" onClick={() => setEditing(true)} className="btn btn-quiet">
+          <Pencil className="size-4" aria-hidden />
+          Edit profile
+        </button>
+      </section>
 
-            {/* Stats */}
-            <div className="flex items-center space-x-6 mt-4">
-              <div className="text-center">
-                <p className="text-2xl font-bold text-green-600">{currentUser.items_passed_on}</p>
-                <p className="text-sm text-text-muted">Items Given</p>
-              </div>
-              <div className="text-center">
-                <p className="text-2xl font-bold text-blue-600">{currentUser.items_received}</p>
-                <p className="text-sm text-text-muted">Items Received</p>
-              </div>
-            </div>
+      <dl className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-hero p-4 sm:p-5">
+        <div className="flex flex-col-reverse">
+          <dt className="text-text-muted">Items Given</dt>
+          <dd className="text-3xl font-bold text-primary">{user.items_passed_on}</dd>
+        </div>
+        <div className="flex flex-col-reverse">
+          <dt className="text-text-muted">Items Received</dt>
+          <dd className="text-3xl font-bold text-primary">{user.items_received}</dd>
+        </div>
+      </dl>
 
-            {/* SMS Notification Toggle */}
-            <div className="mt-4 flex items-center space-x-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-              <button
-                onClick={handleToggleSMS}
-                className={`flex items-center space-x-2 px-4 py-2 rounded-lg font-medium transition-colors ${
-                  currentUser.sms_notifications
-                    ? 'bg-primary text-white hover:bg-primary-hover'
-                    : 'bg-gray-200 text-text-muted hover:bg-gray-300'
-                }`}
-              >
-                {currentUser.sms_notifications ? (
-                  <Bell className="w-4 h-4" />
-                ) : (
-                  <BellOff className="w-4 h-4" />
-                )}
-                <span className="text-sm">
-                  {currentUser.sms_notifications ? 'SMS Alerts ON' : 'SMS Alerts OFF'}
-                </span>
-              </button>
-              <p className="text-xs text-blue-800">
-                {currentUser.sms_notifications
-                  ? '📱 You\'ll receive SMS when items are requested or approved'
-                  : '🔕 Enable to get SMS notifications'}
-              </p>
-            </div>
-          </div>
-
+      <div className="mb-4 mt-8 flex border-b border-border">
+        {([['giving', `Giving (${posts.length})`], ['taking', `Taking (${asked.length})`]] as const).map(([key, label]) => (
           <button
-            onClick={() => setShowEditModal(true)}
-            className="flex items-center space-x-1 text-sm text-primary hover:text-primary-hover"
+            key={key}
+            type="button"
+            aria-pressed={tab === key}
+            onClick={() => setTab(key)}
+            className={`-mb-px min-h-12 flex-1 border-b-2 font-semibold ${
+              tab === key ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text-primary'
+            }`}
           >
-            <Edit2 className="w-4 h-4" />
-            <span>Edit Profile</span>
+            {label}
           </button>
-        </div>
+        ))}
       </div>
 
-      {/* Tabs */}
-      <div className="bg-white rounded-lg shadow-sm border border-border">
-        <div className="border-b border-border">
-          <div className="flex">
-            <button
-              onClick={() => setActiveTab('giving')}
-              className={`flex-1 px-6 py-3 text-sm font-medium transition-colors ${
-                activeTab === 'giving'
-                  ? 'text-primary border-b-2 border-primary'
-                  : 'text-text-muted hover:text-text-primary'
-              }`}
-            >
-              My Posts (Giving) ({myItems.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('taking')}
-              className={`flex-1 px-6 py-3 text-sm font-medium transition-colors ${
-                activeTab === 'taking'
-                  ? 'text-primary border-b-2 border-primary'
-                  : 'text-text-muted hover:text-text-primary'
-              }`}
-            >
-              My Requests (Taking) ({myRequests.length})
-            </button>
-          </div>
-        </div>
-
-        <div className="p-6">
-          {/* My Posts Tab */}
-          {activeTab === 'giving' && (
-            <div className="space-y-4">
-              {myItems.length === 0 ? (
-                <div className="text-center py-8">
-                  <p className="text-text-muted mb-4">You haven't posted any items yet</p>
-                  <Link
-                    href="/post"
-                    className="inline-block bg-primary hover:bg-primary-hover text-white px-6 py-2 rounded-lg font-medium transition-colors"
-                  >
-                    Post Your First Item
-                  </Link>
-                </div>
-              ) : (
-                myItems.map((item) => (
-                  <div key={item.id} className="border border-border rounded-lg p-4 hover:bg-background transition-colors">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <div className="flex items-center space-x-2 mb-2">
-                          <StatusBadge status={item.status} size="sm" />
-                          <span className="text-xs text-text-muted">•</span>
-                          <span className="text-xs text-text-muted">{getRelativeTime(item.created_at)}</span>
-                        </div>
-
-                        <Link href={`/item/${item.id}`} className="block hover:text-primary">
-                          <h3 className="font-semibold text-text-primary mb-1">{item.title}</h3>
-                        </Link>
-
-                        <p className="text-sm text-text-muted mb-2">{item.category} • {item.locality}</p>
-
-                        {item.status === 'available' && (
-                          <Link
-                            href={`/item/${item.id}`}
-                            className="inline-flex items-center space-x-1 text-sm text-primary hover:underline"
-                          >
-                            <MessageSquare className="w-4 h-4" />
-                            <span>View & Manage Requests</span>
-                          </Link>
-                        )}
-                      </div>
-
-                      <div className="flex items-center space-x-2 ml-4">
-                        <Link
-                          href={`/item/${item.id}`}
-                          className="text-sm text-primary hover:text-primary-hover"
-                        >
-                          View
-                        </Link>
-                        <button
-                          onClick={() => handleDeleteItem(item.id)}
-                          className="text-sm text-red-600 hover:text-red-700"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-
-          {/* My Requests Tab */}
-          {activeTab === 'taking' && (
-            <div className="space-y-4">
-              {myRequests.length === 0 ? (
-                <div className="text-center py-8">
-                  <p className="text-text-muted mb-4">You haven't requested any items yet</p>
-                  <Link
-                    href="/"
-                    className="inline-block bg-primary hover:bg-primary-hover text-white px-6 py-2 rounded-lg font-medium transition-colors"
-                  >
-                    Browse Items
-                  </Link>
-                </div>
-              ) : (
-                myRequests.map((request) => (
-                  <div key={request.id} className="border border-border rounded-lg p-4">
-                    <div className="flex items-start justify-between mb-2">
-                      <StatusBadge status={request.status} size="sm" />
-                      <span className="text-xs text-text-muted">{getRelativeTime(request.created_at)}</span>
-                    </div>
-
-                    {request.item && (
-                      <>
-                        <Link href={`/item/${request.item.id}`} className="block hover:text-primary">
-                          <h3 className="font-semibold text-text-primary mb-1">{request.item.title}</h3>
-                        </Link>
-
-                        <p className="text-sm text-text-muted mb-2">
-                          {request.item.category} • {request.item.locality}
-                        </p>
-
-                        {request.item.giver && (
-                          <p className="text-sm text-text-muted mb-2">
-                            Posted by: {request.item.giver.name}
-                          </p>
-                        )}
-
-                        {request.note && (
-                          <p className="text-sm text-text-muted italic mb-2">
-                            Your note: "{request.note}"
-                          </p>
-                        )}
-
-                        {request.status === 'approved' && (
-                          <div className="mt-3">
-                            <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                              <p className="text-sm font-semibold text-green-900 mb-2">✓ Request Approved!</p>
-                              <Link
-                                href={`/item/${request.item.id}`}
-                                className="text-sm text-green-700 hover:underline"
-                              >
-                                View contact details and pickup instructions →
-                              </Link>
-                            </div>
-                          </div>
-                        )}
-
-                        {request.status === 'waitlisted' && (
-                          <p className="text-sm text-orange-600 mt-2">
-                            Waitlisted - Another request was accepted. You'll be notified if it becomes available.
-                          </p>
-                        )}
-
-                        <Link
-                          href={`/item/${request.item.id}`}
-                          className="inline-block mt-3 text-sm text-primary hover:underline"
-                        >
-                          View Item Details →
-                        </Link>
-                      </>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Edit Profile Modal */}
-      {showEditModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <h2 className="text-xl font-bold text-text-primary mb-4">Edit Profile</h2>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-text-primary mb-1">
-                  Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="w-full border border-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-text-primary mb-1">
-                  Default Locality
-                </label>
-                <input
-                  type="text"
-                  value={editLocality}
-                  onChange={(e) => setEditLocality(e.target.value)}
-                  placeholder="e.g., KR Puram, Bengaluru"
-                  className="w-full border border-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-text-primary mb-1">
-                  Phone / WhatsApp
-                </label>
-                <input
-                  type="tel"
-                  value={editPhone}
-                  onChange={(e) => setEditPhone(e.target.value)}
-                  placeholder="+91 98765 43210"
-                  className="w-full border border-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/50"
-                />
-                <p className="text-xs text-text-muted mt-1">Only shared with approved requesters</p>
-              </div>
-
-              <div className="flex space-x-3">
+      {tab === 'giving' &&
+        (posts.length === 0 ? (
+          <Empty text="Have something you no longer use?" href="/post" action="Post your first item" />
+        ) : (
+          <ul className="space-y-3">
+            {posts.map((item) => (
+              <Row
+                key={item.id}
+                item={item}
+                status={item.status}
+                date={item.created_at}
+                note={item.status === 'available' || item.status === 'reserved' ? 'Open to see requests.' : undefined}
+              >
                 <button
-                  onClick={() => setShowEditModal(false)}
-                  className="flex-1 border border-border hover:bg-background py-2 rounded-lg transition-colors"
+                  type="button"
+                  onClick={() => setDeleting(item)}
+                  aria-label={`Delete ${item.title}`}
+                  className="flex size-11 shrink-0 items-center justify-center self-center rounded-lg text-text-muted hover:bg-background hover:text-danger"
                 >
-                  Cancel
+                  <Trash2 className="size-5" />
                 </button>
-                <button
-                  onClick={handleEditProfile}
-                  className="flex-1 bg-primary hover:bg-primary-hover text-white py-2 rounded-lg font-semibold transition-colors"
-                >
-                  Save Changes
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+              </Row>
+            ))}
+          </ul>
+        ))}
+
+      {tab === 'taking' &&
+        (asked.length === 0 ? (
+          <Empty text="You haven't asked for anything yet." href="/" action="Browse free items" />
+        ) : (
+          <ul className="space-y-3">
+            {asked.map(
+              (request) =>
+                request.item && (
+                  <Row
+                    key={request.id}
+                    item={request.item}
+                    status={request.item.status === 'passed_on' ? 'passed_on' : request.status}
+                    date={request.created_at}
+                    note={request.item.status === 'passed_on' ? undefined : NEXT_STEP[request.status]}
+                  />
+                )
+            )}
+          </ul>
+        ))}
+
+      {editing && (
+        <EditDialog
+          user={user}
+          onClose={() => setEditing(false)}
+          onSaved={async () => {
+            setData(await loadPage());
+            setEditing(false);
+            toast('Profile saved.');
+          }}
+        />
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Delete this listing?"
+          confirmLabel="Delete listing"
+          danger
+          busy={busy}
+          onClose={() => setDeleting(null)}
+          onConfirm={() => deleteItem(deleting)}
+        >
+          “{deleting.title}”, its photos and its requests will be removed for good.
+        </ConfirmDialog>
       )}
     </div>
+  );
+}
+
+function Row({ item, status, date, note, children }: {
+  item: Item; status: Item['status'] | Request['status']; date: string; note?: string; children?: React.ReactNode;
+}) {
+  return (
+    <li className="card flex gap-2 p-3">
+      <Link href={`/item/${item.short_code || item.id}`} className="group flex min-w-0 flex-1 gap-3">
+        <span className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-hero sm:size-24">
+          <ItemPhoto src={item.images?.[0]} alt="" sizes="96px" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
+            <StatusBadge status={status} size="sm" />
+            {getRelativeTime(date)}
+          </span>
+          <span className="mt-1 line-clamp-2 font-semibold leading-snug group-hover:text-primary">{item.title}</span>
+          {note && <span className="mt-1 block text-sm text-text-muted">{note}</span>}
+        </span>
+      </Link>
+      {children}
+    </li>
+  );
+}
+
+function Empty({ text, href, action }: { text: string; href: string; action: string }) {
+  return (
+    <div className="py-10 text-center">
+      <p className="mb-4 text-text-muted">{text}</p>
+      <Link href={href} className="btn btn-primary">{action}</Link>
+    </div>
+  );
+}
+
+function EditDialog({ user, onClose, onSaved }: { user: Profile; onClose: () => void; onSaved: () => Promise<void> }) {
+  const [name, setName] = useState(user.name);
+  const [locality, setLocality] = useState(user.locality ?? '');
+  const [phone, setPhone] = useState(user.phone_private ?? '');
+  const [sms, setSms] = useState(!!user.sms_notifications);
+  const [errors, setErrors] = useState<{ name?: string; phone?: string; form?: string }>({});
+  const [busy, setBusy] = useState(false);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const found = {
+      name: name.trim() ? undefined : 'Enter your name.',
+      phone: !phone.trim() || isValidPhone(phone) ? undefined : 'Enter a 10-digit mobile number.',
+    };
+    setErrors(found);
+    if (found.name || found.phone) return;
+    setBusy(true);
+    try {
+      await profiles.updateProfile(user.id, {
+        name: name.trim(),
+        locality: locality.trim() || null,
+        phone_private: phone.trim() || null,
+        sms_notifications: sms,
+      });
+      await onSaved();
+    } catch (error) {
+      setErrors({ form: errorText(error) });
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog title="Edit profile" onClose={onClose}>
+      <form onSubmit={save} noValidate className="space-y-4">
+        <Field label="Name" error={errors.name}>
+          {(props) => <input {...props} type="text" autoComplete="name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        <Field label="Area" optional hint="Neighbourhood and city, like KR Puram, Bengaluru.">
+          {(props) => <input {...props} type="text" maxLength={120} value={locality} onChange={(e) => setLocality(e.target.value)} />}
+        </Field>
+        <Field label="Phone / WhatsApp" optional hint="Shown only to someone you accept." error={errors.phone}>
+          {(props) => <input {...props} type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}
+        </Field>
+        <label className="flex cursor-pointer items-start gap-3">
+          <input type="checkbox" checked={sms} onChange={(e) => setSms(e.target.checked)} className="mt-1 size-5 accent-primary" />
+          <span>
+            Text me about requests
+            <span className="block text-sm text-text-muted">Text messages aren&apos;t available yet. We&apos;ll remember your choice.</span>
+          </span>
+        </label>
+        {errors.form && <p role="alert" className="text-danger">{errors.form}</p>}
+        <button type="submit" disabled={busy} className="btn btn-primary w-full">{busy ? 'Saving…' : 'Save changes'}</button>
+      </form>
+    </Dialog>
   );
 }

@@ -12,7 +12,17 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "dist/**",
+    ".cloudflare/**",
+    ".vinext/**",
+    "*.config.cjs",
   ]),
+  {
+    // A leading underscore marks a parameter kept only to match a shared interface.
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
+    },
+  },
 ]);
 
 export default eslintConfig;

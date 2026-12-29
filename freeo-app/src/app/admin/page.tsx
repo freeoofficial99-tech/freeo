@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { auth, profiles, items as itemsService, requests as requestsService, visits, activity } from '@/lib/data';
-import { mockAdmin } from '@/lib/data/mockData';
-import { Profile, Item, Request, VisitStats, DailyVisits, RetentionMetrics, TopReturningUser } from '@/lib/types';
+import { admin, auth, profiles } from '@/lib/data';
+import type { AdminReport, SearchLog, Profile, Item, Request, VisitStats, DailyVisits, RetentionMetrics, TopReturningUser } from '@/lib/types';
 import {
   Users,
   Package,
@@ -23,16 +22,16 @@ import {
   Repeat,
   UserCheck,
 } from 'lucide-react';
+import { errorText, toast } from '@/components/Toaster';
 import type { DateRange } from '@/lib/adminUtils';
 import { getDateRangeStart, formatDate } from '@/lib/adminUtils';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend } from 'recharts';
+import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend } from 'recharts';
 
 type TabType = 'overview' | 'transactions' | 'search' | 'moderation' | 'visits' | 'retention';
 
 export default function AdminDashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
-  const [currentUser, setCurrentUser] = useState<Profile | null>(null);
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const [dateRange, setDateRange] = useState<DateRange>('30days');
 
@@ -40,8 +39,8 @@ export default function AdminDashboard() {
   const [allUsers, setAllUsers] = useState<Profile[]>([]);
   const [allItems, setAllItems] = useState<Item[]>([]);
   const [allRequests, setAllRequests] = useState<Request[]>([]);
-  const [searchLogs, setSearchLogs] = useState<any[]>([]);
-  const [reports, setReports] = useState<any[]>([]);
+  const [searchLogs, setSearchLogs] = useState<SearchLog[]>([]);
+  const [reports, setReports] = useState<AdminReport[]>([]);
 
   // Visit tracking states
   const [visitStats, setVisitStats] = useState<VisitStats | null>(null);
@@ -52,6 +51,21 @@ export default function AdminDashboard() {
   // Retention metrics states
   const [retentionMetrics, setRetentionMetrics] = useState<RetentionMetrics | null>(null);
   const [topReturningUsers, setTopReturningUsers] = useState<TopReturningUser[]>([]);
+
+  const loadData = async () => {
+    const data = await admin.load();
+    setAllUsers(data.users);
+    setAllItems(data.items);
+    setAllRequests(data.requests);
+    setSearchLogs(data.searchLogs);
+    setReports(data.reports);
+    setVisitStats(data.visitStats);
+    setDailyVisits(data.dailyVisits);
+    setMostViewedItems(data.mostViewedItems);
+    setPageBreakdown(data.pageBreakdown);
+    setRetentionMetrics(data.retention);
+    setTopReturningUsers(data.topReturningUsers);
+  };
 
   useEffect(() => {
     // Check authentication and admin status
@@ -64,12 +78,11 @@ export default function AdminDashboard() {
 
       const profile = await profiles.getProfile(userId);
       if (!profile?.is_admin) {
-        alert('Access denied. Admin privileges required.');
+        toast('Only admins can open that page.', 'error');
         router.push('/');
         return;
       }
 
-      setCurrentUser(profile);
       await loadData();
       setLoading(false);
     };
@@ -77,44 +90,13 @@ export default function AdminDashboard() {
     checkAuth();
   }, [router]);
 
-  const loadData = async () => {
-    // Load all data for admin analytics
-    const users = await profiles.getAllProfiles();
-    setAllUsers(users);
-
-    const items = await itemsService.getAll({ includeAll: true });
-    setAllItems(items);
-
-    // Get all requests
-    const allRequests: Request[] = [];
-    for (const item of items) {
-      const itemRequests = await requestsService.getByItemId(item.id);
-      allRequests.push(...itemRequests);
+  const moderate = async (action: () => Promise<void>) => {
+    try {
+      await action();
+    } catch (error) {
+      toast(errorText(error), 'error');
     }
-    setAllRequests(allRequests);
-
-    setSearchLogs(mockAdmin.getSearchLogs());
-    setReports(mockAdmin.getAllReports());
-
-    // Load visit data
-    const stats = await visits.getStats();
-    setVisitStats(stats);
-
-    const daily = await visits.getDailyVisits(30);
-    setDailyVisits(daily);
-
-    const topItems = await visits.getMostViewedItems(10);
-    setMostViewedItems(topItems);
-
-    const pages = await visits.getPageBreakdown();
-    setPageBreakdown(pages);
-
-    // Load retention metrics
-    const retention = await activity.getRetentionMetrics();
-    setRetentionMetrics(retention);
-
-    const topUsers = await activity.getTopReturningUsers(10);
-    setTopReturningUsers(topUsers);
+    await loadData();
   };
 
   // Filter data by date range
@@ -184,12 +166,12 @@ export default function AdminDashboard() {
     acc[log.query].totalResults += log.resultsCount;
     if (log.resultsCount === 0) acc[log.query].zeroResults++;
     return acc;
-  }, {} as Record<string, any>);
+  }, {} as Record<string, { count: number; totalResults: number; zeroResults: number }>);
 
   const topSearches = Object.entries(searchKeywords)
-    .map(([keyword, data]: [string, any]) => ({
+    .map(([keyword, data]) => ({
       keyword,
-      searchCount: data.count as number,
+      searchCount: data.count,
       avgResults: Math.round(data.totalResults / data.count),
       zeroResults: data.zeroResults > 0,
     }))
@@ -756,7 +738,7 @@ export default function AdminDashboard() {
                   <div className="bg-white rounded-lg border border-[#E5E7EB] p-6">
                     <h3 className="text-lg font-semibold text-[#2C302E] mb-4">Top Searched Locations</h3>
                     <div className="space-y-3">
-                      {topLocations.map((loc, index: number) => (
+                      {topLocations.map((loc) => (
                         <div key={loc.location} className="flex items-center justify-between">
                           <div className="flex items-center gap-3">
                             <MapPin size={16} className="text-[#4F6D5E]" />
@@ -811,6 +793,7 @@ export default function AdminDashboard() {
                             <div>
                               <h4 className="font-medium text-[#2C302E]">{report.itemTitle}</h4>
                               <p className="text-sm text-[#6B726E]">
+                                {report.aboutListing === 0 && `About requester ${report.reportedUserName} · `}
                                 Reported by {report.reporterName} • {formatDate(new Date(report.created_at))}
                               </p>
                             </div>
@@ -822,22 +805,17 @@ export default function AdminDashboard() {
                             <p className="text-sm text-[#6B726E] mb-3">{report.details}</p>
                           )}
                           <div className="flex gap-2">
+{report.aboutListing !== 0 && (
                             <button
-                              onClick={() => {
-                                mockAdmin.hideItem(report.item_id);
-                                mockAdmin.dismissReport(report.id);
-                                loadData();
-                              }}
+                              onClick={() => moderate(() => admin.hideReportedItem(report.id, report.item_id ?? ''))}
                               className="px-3 py-1.5 bg-red-600 text-white text-sm rounded hover:bg-red-700"
                             >
                               <EyeOff size={14} className="inline mr-1" />
                               Hide Listing
                             </button>
+                            )}
                             <button
-                              onClick={() => {
-                                mockAdmin.dismissReport(report.id);
-                                loadData();
-                              }}
+                              onClick={() => moderate(() => admin.dismissReport(report.id))}
                               className="px-3 py-1.5 bg-gray-200 text-[#2C302E] text-sm rounded hover:bg-gray-300"
                             >
                               <X size={14} className="inline mr-1" />

@@ -1,382 +1,129 @@
-// Data Service - Abstraction layer that switches between Supabase and Mock data
-import type {
-  Profile,
-  Item,
-  Request,
-  Report,
-  Visit,
-  VisitStats,
-  DailyVisits,
-  RetentionMetrics,
-  TopReturningUser,
-  CreateItemData,
-  CreateRequestData,
-  CreateReportData,
-  ItemStatus,
-  RequestStatus,
-} from '../types';
-
+// Data access. Real data goes through the Cloudflare API; NEXT_PUBLIC_USE_MOCK=true swaps in a
+// browser-only demo that keeps everything in localStorage.
 import {
-  mockAuth,
-  mockProfiles,
-  mockItems,
-  mockRequests,
-  mockReports,
-  mockVisits,
-  mockActivity,
   DEMO_USERS,
+  mockActivity,
+  mockAdmin,
+  mockAuth,
+  mockItems,
+  mockProfiles,
+  mockReports,
+  mockRequests,
+  mockVisits,
 } from './mockData';
+import { apiAdmin, apiAuth, apiItems, apiProfiles, apiReports, apiRequests, apiVisits } from './apiData';
+import type { AdminData } from '../types';
 
-import {
-  supabaseAuth,
-  supabaseProfiles,
-  supabaseItems,
-  supabaseRequests,
-  supabaseVisits,
-  supabaseActivity,
-  supabaseReports,
-} from './supabaseData';
+export const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === 'true';
 
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === 'true';
-
-// Auth Service
-export const auth = {
-  getCurrentUser: async (): Promise<string | null> => {
-    if (USE_MOCK) {
-      return mockAuth.getCurrentUser();
-    }
-    return await supabaseAuth.getCurrentUser();
+const demoAuth: typeof apiAuth = {
+  getCurrentUser: async () => mockAuth.getCurrentUser(),
+  // Demo accounts live only in this browser, so there is no password to check.
+  signIn: async (email) => {
+    const profile = mockProfiles.getAllProfiles().find((p) => p.email?.toLowerCase() === email.toLowerCase());
+    if (!profile) throw new Error('User not found. Please register first.');
+    mockAuth.setCurrentUser(profile.id);
   },
-
-  setCurrentUser: (userId: string): void => {
-    // For now, we're using localStorage for both mock and Supabase mode
-    // since we're not using Supabase Auth's session management yet
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('currentUserId', userId);
-    }
-    if (USE_MOCK) {
-      mockAuth.setCurrentUser(userId);
-    }
+  signUp: async (name, email) => {
+    const profile = mockProfiles.createProfile({
+      id: crypto.randomUUID(),
+      name,
+      email: email.toLowerCase(),
+      locality: null,
+      phone_private: null,
+      items_passed_on: 0,
+      items_received: 0,
+      is_admin: false,
+      created_at: new Date().toISOString(),
+    });
+    mockAuth.setCurrentUser(profile.id);
   },
+  signOut: async () => mockAuth.signOut(),
+};
 
-  signOut: async (): Promise<void> => {
-    if (USE_MOCK) {
-      mockAuth.signOut();
-      return;
-    }
-    await supabaseAuth.signOut();
-  },
+const demoProfiles: typeof apiProfiles = {
+  getProfile: async (id) => mockProfiles.getProfile(id),
+  updateProfile: async (id, updates) => mockProfiles.updateProfile(id, updates),
+};
 
-  isAuthenticated: async (): Promise<boolean> => {
-    if (USE_MOCK) {
-      return mockAuth.isAuthenticated();
-    }
-    return await supabaseAuth.isAuthenticated();
+const demoItems: typeof apiItems = {
+  getAll: async (filters) => mockItems.getAll(filters),
+  getById: async (id) => mockItems.getById(id),
+  getByGiverId: async (giverId) => mockItems.getByGiverId(giverId),
+  create: async (data, userId) => mockItems.create(data, userId),
+  delete: async (id) => mockItems.delete(id),
+  passOn: async (id) => {
+    const approved = mockRequests.getByItemId(id).find((request) => request.status === 'approved');
+    const item = mockItems.getById(id);
+    if (!approved || !item) throw new Error('Only reserved items can be marked as given');
+    mockItems.updateStatus(item.id, 'passed_on', approved.id);
+    mockProfiles.incrementPassedOn(item.giver_id);
+    mockProfiles.incrementReceived(approved.requester_id);
   },
 };
 
-// Profile Service
-export const profiles = {
-  getById: async (id: string): Promise<Profile | null> => {
-    if (USE_MOCK) {
-      return mockProfiles.getById(id);
-    }
-    return await supabaseProfiles.getProfile(id);
+const demoRequests: typeof apiRequests = {
+  getByItemId: async (itemId) => mockRequests.getByItemId(itemId),
+  getByRequesterId: async (requesterId) => mockRequests.getByRequesterId(requesterId),
+  countPendingByRequester: async (requesterId) => mockRequests.countPendingByRequester(requesterId),
+  create: async (data, requesterId) => {
+    const request = mockRequests.create(data, requesterId);
+    if (!request) throw new Error('You have already requested this item.');
+    return request;
   },
+  delete: async (id) => mockRequests.delete(id),
+  approveRequest: async (requestId, itemId) => mockRequests.approveRequest(requestId, itemId),
+  cancelApproval: async (itemId) => mockRequests.cancelApproval(itemId),
+};
 
-  getByEmail: async (email: string): Promise<Profile | null> => {
-    if (USE_MOCK) {
-      return mockProfiles.getByEmail(email);
-    }
-    // Supabase doesn't have email in profiles, only in auth
-    return null;
-  },
-
-  getByPhone: async (phone: string): Promise<Profile | null> => {
-    if (USE_MOCK) {
-      return mockProfiles.getByPhone(phone);
-    }
-    return await supabaseProfiles.getByPhone(phone);
-  },
-
-  getProfile: async (id: string): Promise<Profile | null> => {
-    if (USE_MOCK) {
-      return mockProfiles.getProfile(id);
-    }
-    return await supabaseProfiles.getProfile(id);
-  },
-
-  getAllProfiles: async (): Promise<Profile[]> => {
-    if (USE_MOCK) {
-      return mockProfiles.getAllProfiles();
-    }
-    return await supabaseProfiles.getAllProfiles();
-  },
-
-  createProfile: async (profileData: Profile): Promise<Profile> => {
-    if (USE_MOCK) {
-      return mockProfiles.createProfile(profileData);
-    }
-    return await supabaseProfiles.createProfile(profileData);
-  },
-
-  update: async (id: string, updates: Partial<Profile>): Promise<Profile | null> => {
-    if (USE_MOCK) {
-      return mockProfiles.update(id, updates);
-    }
-    return await supabaseProfiles.updateProfile(id, updates);
-  },
-
-  updateProfile: async (id: string, updates: Partial<Profile>): Promise<Profile | null> => {
-    if (USE_MOCK) {
-      return mockProfiles.updateProfile(id, updates);
-    }
-    return await supabaseProfiles.updateProfile(id, updates);
-  },
-
-  incrementGiven: async (userId: string): Promise<void> => {
-    if (USE_MOCK) {
-      mockProfiles.incrementGiven(userId);
-      return;
-    }
-    await supabaseProfiles.incrementPassedOn(userId);
-  },
-
-  incrementPassedOn: async (userId: string): Promise<void> => {
-    if (USE_MOCK) {
-      mockProfiles.incrementPassedOn(userId);
-      return;
-    }
-    await supabaseProfiles.incrementPassedOn(userId);
-  },
-
-  incrementReceived: async (userId: string): Promise<void> => {
-    if (USE_MOCK) {
-      mockProfiles.incrementReceived(userId);
-      return;
-    }
-    await supabaseProfiles.incrementReceived(userId);
+const demoReports: typeof apiReports = {
+  create: async (data, reporterId) => {
+    mockReports.create(data, reporterId);
   },
 };
 
-// Items Service
-export const items = {
-  getAll: async (filters?: {
-    category?: string;
-    search?: string;
-    location?: string;
-    userId?: string;
-    includeAll?: boolean;
-  }): Promise<Item[]> => {
-    if (USE_MOCK) {
-      return mockItems.getAll(filters);
-    }
-    return await supabaseItems.getAll(filters);
-  },
-
-  getById: async (id: string): Promise<Item | null> => {
-    if (USE_MOCK) {
-      return mockItems.getById(id);
-    }
-    return await supabaseItems.getById(id);
-  },
-
-  getByGiverId: async (giverId: string): Promise<Item[]> => {
-    if (USE_MOCK) {
-      return mockItems.getByGiverId(giverId);
-    }
-    return await supabaseItems.getAll({ userId: giverId, includeAll: true });
-  },
-
-  create: async (data: CreateItemData, userId: string): Promise<Item | null> => {
-    if (USE_MOCK) {
-      return mockItems.create(data, userId);
-    }
-    return await supabaseItems.create(data, userId);
-  },
-
-  incrementViews: async (id: string): Promise<void> => {
-    if (USE_MOCK) {
-      mockItems.incrementViews(id);
-      return;
-    }
-    // Not tracking views in Supabase yet
-  },
-
-  markAsGiven: async (id: string, requestId: string): Promise<Item | null> => {
-    if (USE_MOCK) {
-      return mockItems.markAsGiven(id, requestId);
-    }
-    return await supabaseItems.updateStatus(id, 'given', requestId);
-  },
-
-  updateStatus: async (
-    id: string,
-    status: ItemStatus,
-    approvedRequestId?: string
-  ): Promise<Item | null> => {
-    if (USE_MOCK) {
-      return mockItems.updateStatus(id, status, approvedRequestId);
-    }
-    return await supabaseItems.updateStatus(id, status, approvedRequestId);
-  },
-
-  delete: async (id: string): Promise<boolean> => {
-    if (USE_MOCK) {
-      return mockItems.delete(id);
-    }
-    return await supabaseItems.delete(id);
+const demoVisits: typeof apiVisits = {
+  track: async (page, itemId, userId) => {
+    mockVisits.track(page, itemId, userId);
+    if (userId) mockActivity.trackDailyActivity(userId);
   },
 };
 
-// Requests Service
-export const requests = {
-  getByItemId: async (itemId: string): Promise<Request[]> => {
-    if (USE_MOCK) {
-      return mockRequests.getByItemId(itemId);
-    }
-    return await supabaseRequests.getByItemId(itemId);
+const demoAdmin: typeof apiAdmin = {
+  load: async (): Promise<AdminData> => {
+    const items = mockItems.getAll({ includeAll: true });
+    return {
+      users: mockProfiles.getAllProfiles(),
+      items,
+      requests: items.flatMap((item) => mockRequests.getByItemId(item.id)),
+      searchLogs: mockAdmin.getSearchLogs(),
+      reports: mockAdmin.getAllReports(),
+      visitStats: mockVisits.getStats(),
+      dailyVisits: mockVisits.getDailyVisits(30),
+      mostViewedItems: mockVisits.getMostViewedItems(10),
+      pageBreakdown: mockVisits.getPageBreakdown(),
+      retention: mockActivity.getRetentionMetrics(),
+      topReturningUsers: mockActivity.getTopReturningUsers(10),
+    };
   },
-
-  getByRequesterId: async (requesterId: string): Promise<Request[]> => {
-    if (USE_MOCK) {
-      return mockRequests.getByRequesterId(requesterId);
-    }
-    return await supabaseRequests.getByRequesterId(requesterId);
+  hideReportedItem: async (reportId, itemId) => {
+    mockAdmin.hideItem(itemId);
+    mockAdmin.dismissReport(reportId);
   },
-
-  countByItemId: async (itemId: string): Promise<number> => {
-    if (USE_MOCK) {
-      return mockRequests.countByItemId(itemId);
-    }
-    const requests = await supabaseRequests.getByItemId(itemId);
-    return requests.length;
-  },
-
-  countPendingByRequester: async (requesterId: string): Promise<number> => {
-    if (USE_MOCK) {
-      return mockRequests.countPendingByRequester(requesterId);
-    }
-    return await supabaseRequests.countPendingByRequester(requesterId);
-  },
-
-  create: async (data: CreateRequestData, requesterId: string): Promise<Request | null> => {
-    if (USE_MOCK) {
-      return mockRequests.create(data, requesterId);
-    }
-    return await supabaseRequests.create(data, requesterId);
-  },
-
-  updateStatus: async (id: string, status: RequestStatus): Promise<Request | null> => {
-    if (USE_MOCK) {
-      return mockRequests.updateStatus(id, status);
-    }
-    return await supabaseRequests.updateStatus(id, status);
-  },
-
-  delete: async (id: string): Promise<boolean> => {
-    if (USE_MOCK) {
-      return mockRequests.delete(id);
-    }
-    return await supabaseRequests.delete(id);
-  },
-
-  approveRequest: async (requestId: string, itemId: string): Promise<void> => {
-    if (USE_MOCK) {
-      mockRequests.approveRequest(requestId, itemId);
-      return;
-    }
-    await supabaseRequests.approveRequest(requestId, itemId);
-  },
+  dismissReport: async (reportId) => mockAdmin.dismissReport(reportId),
 };
 
-// Reports Service
-export const reports = {
-  create: async (data: CreateReportData, reporterId: string): Promise<Report | null> => {
-    if (USE_MOCK) {
-      return mockReports.create(data, reporterId);
-    }
-    return await supabaseReports.create(data, reporterId);
-  },
+export const auth = USE_MOCK ? demoAuth : apiAuth;
+export const profiles = USE_MOCK ? demoProfiles : apiProfiles;
+export const items = USE_MOCK ? demoItems : apiItems;
+export const requests = USE_MOCK ? demoRequests : apiRequests;
+export const reports = USE_MOCK ? demoReports : apiReports;
+export const visits = USE_MOCK ? demoVisits : apiVisits;
+export const admin = USE_MOCK ? demoAdmin : apiAdmin;
 
-  getAll: async (): Promise<Report[]> => {
-    if (USE_MOCK) {
-      return mockReports.getAll();
-    }
-    return await supabaseReports.getAll();
-  },
+/** Demo mode only: act as one of the sample members. */
+export function switchDemoUser(userId: string): void {
+  if (USE_MOCK) mockAuth.setCurrentUser(userId);
+}
 
-  updateStatus: async (id: string, status: string, resolvedBy?: string): Promise<Report | null> => {
-    if (USE_MOCK) {
-      return mockReports.updateStatus(id, status, resolvedBy);
-    }
-    return await supabaseReports.updateStatus(id, status, resolvedBy);
-  },
-};
-
-// Visits Service
-export const visits = {
-  track: async (pageType: string, pageId?: string, userId?: string): Promise<void> => {
-    if (USE_MOCK) {
-      mockVisits.track(pageType, pageId, userId);
-      return;
-    }
-    await supabaseVisits.track(pageType, pageId, userId);
-  },
-
-  getStats: async (dateRange?: string): Promise<VisitStats> => {
-    if (USE_MOCK) {
-      return mockVisits.getStats(dateRange);
-    }
-    return await supabaseVisits.getStats(dateRange);
-  },
-
-  getDailyVisits: async (days: number = 30): Promise<DailyVisits[]> => {
-    if (USE_MOCK) {
-      return mockVisits.getDailyVisits(days);
-    }
-    return await supabaseVisits.getDailyVisits(days);
-  },
-
-  getMostViewedItems: async (limit: number = 10): Promise<Array<{ item_id: string; views: number; item?: Item }>> => {
-    if (USE_MOCK) {
-      return mockVisits.getMostViewedItems(limit);
-    }
-    return await supabaseVisits.getMostViewedItems(limit);
-  },
-
-  getPageBreakdown: async (): Promise<Array<{ page: string; visits: number }>> => {
-    if (USE_MOCK) {
-      return mockVisits.getPageBreakdown();
-    }
-    return await supabaseVisits.getPageBreakdown();
-  },
-};
-
-// Activity Service (Retention)
-export const activity = {
-  trackDailyActivity: async (userId: string): Promise<void> => {
-    if (USE_MOCK) {
-      mockActivity.trackDailyActivity(userId);
-      return;
-    }
-    await supabaseActivity.trackDailyActivity(userId);
-  },
-
-  getRetentionMetrics: async (): Promise<RetentionMetrics> => {
-    if (USE_MOCK) {
-      return mockActivity.getRetentionMetrics();
-    }
-    return await supabaseActivity.getRetentionMetrics();
-  },
-
-  getTopReturningUsers: async (limit: number = 10): Promise<TopReturningUser[]> => {
-    if (USE_MOCK) {
-      return mockActivity.getTopReturningUsers(limit);
-    }
-    return await supabaseActivity.getTopReturningUsers(limit);
-  },
-};
-
-// Export DEMO_USERS for convenience
 export { DEMO_USERS };

@@ -23,12 +23,6 @@ export default function ShareButton({ item, itemId, className = '' }: ShareButto
 
   const shareText = `Giving away for FREE on freeO: ${item.title} (${item.condition}) in ${item.locality}. Check it out: ${url}`;
 
-  const handleNativeShare = async () => {
-    // Always show our custom menu instead of native share
-    // This ensures "Copy Link" button copies only the URL
-    setShowMenu(!showMenu);
-  };
-
   const handleWhatsAppShare = () => {
     const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
     window.open(whatsappUrl, '_blank');
@@ -72,8 +66,10 @@ export default function ShareButton({ item, itemId, className = '' }: ShareButto
   return (
     <div className="relative">
       <button
-        onClick={handleNativeShare}
-        className={`flex items-center gap-2 px-4 py-2 bg-white border-2 border-primary text-primary rounded-lg hover:bg-hero transition-colors font-medium ${className}`}
+        type="button"
+        onClick={() => setShowMenu(!showMenu)}
+        aria-expanded={showMenu}
+        className={`btn btn-outline ${className}`}
       >
         <Share2 size={18} />
         <span>Share</span>
@@ -89,7 +85,7 @@ export default function ShareButton({ item, itemId, className = '' }: ShareButto
           />
 
           {/* Menu */}
-          <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-border py-2 z-50">
+          <div className="absolute bottom-full left-0 mb-2 w-64 bg-white rounded-lg shadow-lg border border-border py-2 z-50">
             {/* WhatsApp */}
             <button
               onClick={handleWhatsAppShare}

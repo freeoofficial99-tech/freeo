@@ -5,9 +5,9 @@
 ## Tech Stack
 - **Framework:** Next.js (App Router, TypeScript)
 - **Styling:** Tailwind CSS + Lucide React icons
-- **Backend / Auth / Storage:** Supabase (PostgreSQL + Auth + Storage)
-- **Fallback Mode:** Support `NEXT_PUBLIC_USE_MOCK=true` with `localStorage`-persisted mock data so the app runs immediately out-of-the-box before Supabase credentials are configured.
-- **Deployment Target:** Vercel or Render (must pass `npm run build` with zero TypeScript or ESLint errors).
+- **Backend / Auth / Storage:** Cloudflare D1 (database), R2 (photos), Better Auth (sign-in)
+- **Fallback Mode:** Support `NEXT_PUBLIC_USE_MOCK=true` with `localStorage`-persisted mock data so the app runs immediately out-of-the-box without a database.
+- **Deployment Target:** Cloudflare Workers through vinext (must pass `npm run build` with zero TypeScript or ESLint errors).
 
 ## Design System & Color Tokens
 Keep the aesthetic calm, trustworthy, eco-friendly, and free of any "charity" stigma.
@@ -33,7 +33,7 @@ Keep the aesthetic calm, trustworthy, eco-friendly, and free of any "charity" st
 
 ## Privacy & Safety Guardrails (Non-Negotiable)
 1. **No Public Contact Info:** Never expose a Giver's phone number, email, or exact street address publicly on `/` or `/item/[id]`. Only show general locality (e.g., neighborhood and city).
-2. **Acceptance Gate:** Reveal phone numbers, WhatsApp links (`https://wa.me/...`), and exact pickup instructions **exclusively** between the Giver and the **single approved Requester** (`status === 'approved'`). Enforce this in both UI and Supabase RLS policies.
+2. **Acceptance Gate:** Reveal phone numbers, WhatsApp links (`https://wa.me/...`), and exact pickup instructions **exclusively** between the Giver and the **single approved Requester** (`status === 'approved'`). Enforce this in both UI and the server API (`src/server/api.ts`; D1 has no row-level security).
 3. **Safety Warning Banner:** Show a compact `"Stay safe during handover"` card right before revealing contact details (meet in a public spot/security gate during daylight, never pay UPI/delivery fees, bring someone along for large items, never share OTPs or ID copies).
 4. **Revoke Option:** Always provide a **Cancel Acceptance** button for the Giver on `reserved` items to re-hide their phone number and reopen the item if needed.
 5. **Anti-Hoarding & Reporting:**
@@ -46,5 +46,5 @@ Keep the aesthetic calm, trustworthy, eco-friendly, and free of any "charity" st
 ## Coding Standards
 - Mobile-first responsive layouts (4-column desktop / 2-column mobile grid for listings).
 - Keep components modular under `src/components/`.
-- Isolate data access inside `src/lib/data/` so switching between Supabase and mock mode requires only changing `NEXT_PUBLIC_USE_MOCK`.
+- Isolate data access inside `src/lib/data/` so switching between the real API and mock mode requires only changing `NEXT_PUBLIC_USE_MOCK`.
 - Validate all form inputs on both client and server.

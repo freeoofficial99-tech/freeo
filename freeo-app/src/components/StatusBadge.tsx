@@ -2,34 +2,29 @@ import type { ItemStatus, RequestStatus } from '@/lib/types';
 
 interface StatusBadgeProps {
   status: ItemStatus | RequestStatus;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md';
 }
 
+const STATUS: Record<ItemStatus | RequestStatus, { color: string; label: string }> = {
+  available: { color: 'bg-hero text-primary-hover', label: 'Available' },
+  reserved: { color: 'bg-amber-100 text-amber-900', label: 'Reserved' },
+  passed_on: { color: 'bg-[#F4EEE8] text-accent-ink', label: 'Given' },
+  hidden: { color: 'bg-gray-100 text-gray-800', label: 'Hidden' },
+  pending: { color: 'bg-amber-100 text-amber-900', label: 'Pending' },
+  approved: { color: 'bg-hero text-primary-hover', label: 'Approved' },
+  waitlisted: { color: 'bg-[#F4EEE8] text-accent-ink', label: 'Waitlisted' },
+  cancelled: { color: 'bg-gray-100 text-gray-800', label: 'Cancelled' },
+};
+
 export default function StatusBadge({ status, size = 'md' }: StatusBadgeProps) {
-  const sizeClasses = {
-    sm: 'px-2 py-0.5 text-xs',
-    md: 'px-3 py-1 text-sm',
-    lg: 'px-4 py-1.5 text-base',
-  };
-
-  const statusConfig: Record<ItemStatus | RequestStatus, { bg: string; text: string; label: string }> = {
-    available: { bg: 'bg-green-100', text: 'text-green-800', label: 'Available' },
-    reserved: { bg: 'bg-yellow-100', text: 'text-yellow-800', label: 'Reserved' },
-    passed_on: { bg: 'bg-accent/20', text: 'text-accent', label: 'Given' },
-    hidden: { bg: 'bg-gray-100', text: 'text-gray-800', label: 'Hidden' },
-    pending: { bg: 'bg-blue-100', text: 'text-blue-800', label: 'Pending' },
-    approved: { bg: 'bg-green-100', text: 'text-green-800', label: 'Approved' },
-    waitlisted: { bg: 'bg-orange-100', text: 'text-orange-800', label: 'Waitlisted' },
-    cancelled: { bg: 'bg-gray-100', text: 'text-gray-800', label: 'Cancelled' },
-  };
-
-  const config = statusConfig[status];
-
+  const { color, label } = STATUS[status];
   return (
     <span
-      className={`inline-block rounded-full font-semibold ${config.bg} ${config.text} ${sizeClasses[size]}`}
+      className={`inline-flex items-center rounded-full font-medium ${color} ${
+        size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-sm'
+      }`}
     >
-      {config.label}
+      {label}
     </span>
   );
 }

@@ -15,6 +15,8 @@ import type {
   UserActivityDay,
   RetentionMetrics,
   TopReturningUser,
+  AdminReport,
+  SearchLog,
 } from '../types';
 import { generateShortCode, isShortCode } from '../utils';
 
@@ -172,7 +174,7 @@ function initMockData() {
       locality: 'KR Puram, Bengaluru',
       pickup_window: 'Weekends, 10 AM - 6 PM',
       pickup_instructions_private: 'Ground floor apartment, easy access. Building has security gate.',
-      images: ['https://images.unsplash.com/photo-1595428774223-ef52624120d2?w=800&h=600&fit=crop'],
+      images: ['https://images.unsplash.com/photo-1530018607912-eff2daa1bac4?w=800&h=600&fit=crop'],
       status: 'available',
       given_at: null,
       approved_request_id: null,
@@ -190,7 +192,7 @@ function initMockData() {
       locality: 'RS Puram, Coimbatore',
       pickup_window: 'Evenings after 6 PM',
       pickup_instructions_private: 'Second floor, no lift. Please bring someone to help carry.',
-      images: ['https://images.unsplash.com/photo-1585659722983-3a675dabf23d?w=800&h=600&fit=crop'],
+      images: ['https://images.unsplash.com/photo-1585515320310-259814833e62?w=800&h=600&fit=crop'],
       status: 'available',
       given_at: null,
       approved_request_id: null,
@@ -226,7 +228,7 @@ function initMockData() {
       locality: 'KR Puram, Bengaluru',
       pickup_window: 'Weekends',
       pickup_instructions_private: 'Ground floor, can meet at building entrance.',
-      images: ['https://images.unsplash.com/photo-1534796636912-3b95b3ab5986?w=800&h=600&fit=crop'],
+      images: ['https://images.unsplash.com/photo-1507035895480-2b3156c31fc8?w=800&h=600&fit=crop'],
       status: 'available',
       given_at: null,
       approved_request_id: null,
@@ -261,7 +263,7 @@ function initMockData() {
       locality: 'Whitefield, Bengaluru',
       pickup_window: 'Evenings after 7 PM',
       pickup_instructions_private: 'Meet at apartment parking area.',
-      images: ['https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?w=800&h=600&fit=crop'],
+      images: ['https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=800&h=600&fit=crop'],
       status: 'available',
       given_at: null,
       approved_request_id: null,
@@ -279,7 +281,7 @@ function initMockData() {
       locality: 'KR Puram, Bengaluru',
       pickup_window: 'Weekdays evenings',
       pickup_instructions_private: 'Need to coordinate with electrician for safe removal.',
-      images: ['https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&h=600&fit=crop'],
+      images: ['https://images.unsplash.com/photo-1555470100-1728256970aa?w=800&h=600&fit=crop'],
       status: 'available',
       given_at: null,
       approved_request_id: null,
@@ -332,7 +334,7 @@ function initMockData() {
       locality: 'KR Puram, Bengaluru',
       pickup_window: 'Weekends',
       pickup_instructions_private: 'Elevator available, easy transport.',
-      images: ['https://images.unsplash.com/photo-1505843795480-5cfb3c03f6ff?w=800&h=600&fit=crop'],
+      images: ['https://images.unsplash.com/photo-1580480055273-228ff5388ef8?w=800&h=600&fit=crop'],
       status: 'available',
       given_at: null,
       approved_request_id: null,
@@ -340,6 +342,7 @@ function initMockData() {
     },
     {
       id: 'abbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+      short_code: '', // filled in by migrateToShortCodes()
       giver_id: DEMO_USERS.RAHUL,
       title: 'NCERT Textbooks - Class 10 Complete Set',
       description:
@@ -357,6 +360,7 @@ function initMockData() {
     },
     {
       id: 'acccccc-cccc-cccc-cccc-cccccccccccc',
+      short_code: '', // filled in by migrateToShortCodes()
       giver_id: DEMO_USERS.ANJALI,
       title: 'Yoga Mat with 2 Blocks',
       description:
@@ -366,7 +370,7 @@ function initMockData() {
       locality: 'Whitefield, Bengaluru',
       pickup_window: 'Mornings before 10 AM or evenings',
       pickup_instructions_private: 'Available at apartment gym area.',
-      images: ['https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=800&h=600&fit=crop'],
+      images: ['https://images.unsplash.com/photo-1601925260368-ae2f83cf8b7f?w=800&h=600&fit=crop'],
       status: 'available',
       given_at: null,
       approved_request_id: null,
@@ -375,6 +379,7 @@ function initMockData() {
     // Additional items for better location filtering demo
     {
       id: 'adddddd-dddd-dddd-dddd-dddddddddddd',
+      short_code: '', // filled in by migrateToShortCodes()
       giver_id: DEMO_USERS.PRIYA,
       title: 'Samsung LED TV - 32 inch',
       description: 'Working LED TV with remote. Upgraded to a larger size. Perfect for bedroom or kitchen.',
@@ -391,6 +396,7 @@ function initMockData() {
     },
     {
       id: 'aeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
+      short_code: '', // filled in by migrateToShortCodes()
       giver_id: DEMO_USERS.RAHUL,
       title: 'Plastic Storage Containers - Set of 10',
       description: 'Various sizes of food storage containers. All with lids. Great for kitchen organization.',
@@ -399,7 +405,7 @@ function initMockData() {
       locality: 'Dwarka, Delhi',
       pickup_window: 'Evenings',
       pickup_instructions_private: 'Ground floor house.',
-      images: ['https://images.unsplash.com/photo-1584226761916-3fd67ab5ac3a?w=800&h=600&fit=crop'],
+      images: [],
       status: 'available',
       given_at: null,
       approved_request_id: null,
@@ -407,6 +413,7 @@ function initMockData() {
     },
     {
       id: 'affffff-ffff-ffff-ffff-ffffffffffff',
+      short_code: '', // filled in by migrateToShortCodes()
       giver_id: DEMO_USERS.ANJALI,
       title: 'Kids Study Table with Chair',
       description: 'Colorful kids study table and chair set. My son has outgrown it. Good condition.',
@@ -415,7 +422,7 @@ function initMockData() {
       locality: 'Viman Nagar, Pune',
       pickup_window: 'Flexible',
       pickup_instructions_private: 'First floor, narrow staircase.',
-      images: ['https://images.unsplash.com/photo-1540932239986-30128078f3c5?w=800&h=600&fit=crop'],
+      images: ['https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?w=800&h=600&fit=crop'],
       status: 'available',
       given_at: null,
       approved_request_id: null,
@@ -423,6 +430,7 @@ function initMockData() {
     },
     {
       id: 'agggggg-gggg-gggg-gggg-gggggggggggg',
+      short_code: '', // filled in by migrateToShortCodes()
       giver_id: DEMO_USERS.PRIYA,
       title: 'Electric Kettle - 1.5L',
       description: 'Stainless steel electric kettle. Works perfectly. Boils water in 3-4 minutes.',
@@ -431,7 +439,7 @@ function initMockData() {
       locality: 'T Nagar, Chennai',
       pickup_window: 'Weekends',
       pickup_instructions_private: 'Apartment complex, security gate entry.',
-      images: ['https://images.unsplash.com/photo-1517668808822-9ebb02f2a0e6?w=800&h=600&fit=crop'],
+      images: ['https://images.unsplash.com/photo-1594213114663-d94db9b17125?w=800&h=600&fit=crop'],
       status: 'available',
       given_at: null,
       approved_request_id: null,
@@ -924,7 +932,7 @@ export const mockReports = {
 export const mockAdmin = {
   logSearch: (query: string, resultsCount: number, location: string = 'All Locations'): void => {
     if (typeof window === 'undefined') return;
-    const logs = getStorageData<any>(STORAGE_KEYS.SEARCH_LOGS);
+    const logs = getStorageData<SearchLog>(STORAGE_KEYS.SEARCH_LOGS);
     logs.push({
       query: query.toLowerCase(),
       resultsCount,
@@ -934,11 +942,11 @@ export const mockAdmin = {
     setStorageData(STORAGE_KEYS.SEARCH_LOGS, logs);
   },
 
-  getSearchLogs: (): any[] => {
-    return getStorageData<any>(STORAGE_KEYS.SEARCH_LOGS);
+  getSearchLogs: (): SearchLog[] => {
+    return getStorageData<SearchLog>(STORAGE_KEYS.SEARCH_LOGS);
   },
 
-  getAllReports: (): any[] => {
+  getAllReports: (): AdminReport[] => {
     const reports = getStorageData<Report>(STORAGE_KEYS.REPORTS);
     const items = getStorageData<Item>(STORAGE_KEYS.ITEMS);
     const profiles = getStorageData<Profile>(STORAGE_KEYS.PROFILES);
